@@ -9,11 +9,9 @@
 ![npm](https://img.shields.io/badge/npm_11-CB3837?style=for-the-badge&logo=npm&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)
 
-<br>
-
 <img src="https://open-sdg.org/sdg-translations/assets/img/goals/en/9.png" width="60" alt="SDG 9: Industry, Innovation and Infrastructure">
 
-<br><br>
+<br>
 
 [Overview](#-overview) · [Setup](#-phase-0-setup) · [Commands](#-commands) · [Security](#-security-and-limitations)
 
