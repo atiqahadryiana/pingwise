@@ -3,18 +3,30 @@ import { request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { isIP } from 'node:net';
 import { Injectable } from '@nestjs/common';
-import type { ExecutionRequest, ExecutionResult } from './execution.types';
+import type { ExecutionRequest, ExecutionResult, SecurityReport } from './execution.types';
+import { SecurityService } from '../security/security.service';
 
 class TargetValidationError extends Error {}
 
 @Injectable()
 export class ExecutionService {
+  constructor(private readonly security: SecurityService = new SecurityService()) {}
+
   async execute(input: ExecutionRequest): Promise<ExecutionResult> {
     const startedAt = performance.now();
+    let securityReport = await this.security.inspect({
+      method: input.method,
+      url: input.url,
+      headers: input.headers,
+      timeoutMs: input.timeoutMs,
+      responseSizeLimitBytes: input.responseSizeLimitBytes,
+      allowPrivateTargets: input.allowPrivateTargets,
+    });
 
     try {
       const url = await this.validateTarget(input.url, input.allowPrivateTargets);
       const result = await this.sendRequest(url, input);
+      securityReport = this.security.addRedirectFinding(securityReport, result.redirectUrl);
       const responseTimeMs = Math.round(performance.now() - startedAt);
       const statusCode = result.statusCode;
       const statusLabel =
@@ -41,32 +53,38 @@ export class ExecutionService {
         oversize: result.oversize,
         redirectUrl: result.redirectUrl,
         assertionResults: [],
+        securityReport,
       };
     } catch (error) {
       const responseTimeMs = Math.round(performance.now() - startedAt);
       if (error instanceof TargetValidationError) {
-        return this.failedResult(responseTimeMs, error.message);
+        return this.failedResult(responseTimeMs, error.message, securityReport);
       }
       if (error instanceof Error && error.message === 'response-too-large') {
         return {
-          ...this.failedResult(responseTimeMs, 'Response exceeded the configured size limit'),
+          ...this.failedResult(responseTimeMs, 'Response exceeded the configured size limit', securityReport),
           oversize: true,
         };
       }
       if (error instanceof Error && (error.name === 'AbortError' || error.message.includes('timeout'))) {
-        return this.failedResult(responseTimeMs, 'Request timed out');
+        return this.failedResult(responseTimeMs, 'Request timed out', securityReport);
       }
       if (error instanceof Error && error.message === 'unreachable') {
-        return this.failedResult(responseTimeMs, 'Target is unreachable');
+        return this.failedResult(responseTimeMs, 'Target is unreachable', securityReport);
       }
       return this.failedResult(
         responseTimeMs,
         error instanceof Error ? error.message : 'Request failed',
+        securityReport,
       );
     }
   }
 
-  private failedResult(responseTimeMs: number, error: string): ExecutionResult {
+  private failedResult(
+    responseTimeMs: number,
+    error: string,
+    securityReport: SecurityReport,
+  ): ExecutionResult {
     return {
       statusCode: null,
       statusLabel: 'Failed',
@@ -80,6 +98,7 @@ export class ExecutionService {
       oversize: false,
       redirectUrl: null,
       assertionResults: [],
+      securityReport,
     };
   }
 

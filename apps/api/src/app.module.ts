@@ -6,6 +6,7 @@ import { DatabaseService } from './database/database.service';
 import { EndpointsModule } from './endpoints/endpoints.module';
 import { RunsModule } from './runs/runs.module';
 import { AssertionsModule } from './assertions/assertions.module';
+import { SecurityModule } from './security/security.module';
 
 @Module({
   imports: [
@@ -14,6 +15,7 @@ import { AssertionsModule } from './assertions/assertions.module';
     EndpointsModule,
     RunsModule,
     AssertionsModule,
+    SecurityModule,
   ],
   controllers: [AppController],
   providers: [DatabaseService],

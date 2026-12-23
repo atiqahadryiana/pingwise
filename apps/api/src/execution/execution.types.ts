@@ -24,10 +24,24 @@ export interface ExecutionResult {
   oversize: boolean;
   redirectUrl: string | null;
   assertionResults: AssertionResult[];
+  securityReport?: SecurityReport;
 }
 
 export interface AssertionResult {
   name: string;
   passed: boolean;
   reason: string;
+}
+
+export interface SecurityFinding {
+  code: string;
+  severity: 'pass' | 'info' | 'warning' | 'blocked';
+  title: string;
+  detail: string;
+}
+
+export interface SecurityReport {
+  passed: boolean;
+  score: number;
+  findings: SecurityFinding[];
 }

@@ -26,6 +26,7 @@ module.exports = [
       'src/execution/execution.module.ts',
       'src/runs/runs.module.ts',
       'src/assertions/assertions.module.ts',
+      'src/security/security.module.ts',
     ],
     rules: {
       '@typescript-eslint/no-extraneous-class': 'off',

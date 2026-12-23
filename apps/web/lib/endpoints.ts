@@ -36,6 +36,24 @@ export interface ExecutionResult {
   oversize: boolean;
   redirectUrl: string | null;
   assertionResults: AssertionResult[];
+  securityReport?: SecurityReport;
+}
+
+export interface SecurityFinding {
+  code: string;
+  severity: 'pass' | 'info' | 'warning' | 'blocked';
+  title: string;
+  detail: string;
+}
+
+export interface SecurityReport {
+  passed: boolean;
+  score: number;
+  findings: SecurityFinding[];
+}
+
+export interface SecurityCheckResult {
+  report: SecurityReport;
 }
 
 export interface AssertionResult {
@@ -198,5 +216,13 @@ export const endpointService = {
       cache: 'no-store',
     });
     return parseResponse<BulkRunBatch>(response);
+  },
+
+  async securityCheck(id: string): Promise<SecurityCheckResult> {
+    const response = await fetch(
+      `${apiBaseUrl}/endpoints/${encodeURIComponent(id)}/security-check`,
+      { method: 'POST' },
+    );
+    return parseResponse<SecurityCheckResult>(response);
   },
 };

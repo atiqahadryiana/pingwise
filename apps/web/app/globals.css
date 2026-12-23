@@ -254,7 +254,7 @@ button:disabled { cursor: not-allowed; }
 .editor-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
 .editor-heading h2 { margin: 4px 0 0; font-size: 18px; letter-spacing: -0.02em; }
 .icon-button { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); color: var(--muted); }
-.tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--line); }
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 16px; border-bottom: 1px solid var(--line); }
 .tabs button { border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--muted); padding: 9px 6px 10px; font-size: 12px; font-weight: 700; }
 .tabs button.tab-active { border-bottom-color: var(--nude-dark); color: var(--ink); }
 .editor-form { display: grid; gap: 12px; margin-top: 16px; }
@@ -297,6 +297,21 @@ button:disabled { cursor: not-allowed; }
 .pagination { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; color: var(--muted); font-size: 10px; }
 .pagination button { border: 1px solid var(--line); border-radius: 7px; background: var(--paper); color: var(--ink); padding: 7px 9px; }
 .pagination button:disabled { opacity: 0.45; }
+
+.security-panel { margin-top: 14px; }
+.security-heading { display: flex; justify-content: space-between; align-items: center; }
+.security-heading > div { display: grid; gap: 3px; }
+.security-heading strong { font-size: 20px; }
+.security-findings { display: grid; gap: 7px; margin-top: 12px; }
+.security-finding { display: grid; gap: 3px; border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; font-size: 11px; }
+.security-finding span { color: var(--muted); line-height: 1.45; }
+.security-pass { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 24%, var(--line)); }
+.security-info { background: var(--nude-soft); }
+.security-warning { background: var(--yellow-soft); border-color: color-mix(in srgb, var(--yellow) 24%, var(--line)); }
+.security-blocked { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 28%, var(--line)); }
+.run-security-summary { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 11px; }
+.run-security-summary strong { grid-row: 1 / 3; }
+.run-security-summary span:last-child { color: var(--muted); }
 
 @media (max-width: 980px) {
   .app-shell { grid-template-columns: 76px minmax(0, 1fr); }

@@ -36,6 +36,7 @@ Create endpoints, run HTTP requests, configure assertions and review run history
 | ✅ | Status, response-time, JSON field and JSON Schema assertions |
 | 📜 | Manual run history with date and status filters |
 | ⚡ | Bulk runs with a maximum of three concurrent requests |
+| 🛡️ | Security checks for transport, private targets, metadata addresses, credentials and limits |
 | 🌗 | Light and dark themes |
 | 🧪 | Local mock server for testing |
 
@@ -181,7 +182,28 @@ Open an endpoint and select **History** to:
 - Filter by pass/fail, HTTP status range or date range.
 - Navigate between result pages.
 
----
+## Security checks
+
+Open an endpoint and select **Security** to run a local preflight review.
+
+The security check reports:
+
+- HTTPS versus cleartext HTTP transport
+- Credentials embedded in URLs
+- Cloud metadata targets
+- Private or link-local addresses
+- Sensitive header names
+- Response-size limits
+- Request timeout limits
+- Redirect destinations
+
+Each finding is labeled as pass, info, warning, or blocked. The summary includes a security score from `0` to `100`. Security findings never include secret header values or credentials.
+
+API route:
+
+```text
+POST /api/endpoints/:id/security-check
+```
 
 ## 🧪 Local mock server
 

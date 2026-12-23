@@ -10,6 +10,7 @@ import {
   type ExecutionResult,
   type HttpMethod,
   type RunHistoryPage,
+  type SecurityReport,
 } from '../lib/endpoints';
 
 const emptyForm: EndpointInput = {
@@ -21,7 +22,7 @@ const emptyForm: EndpointInput = {
   response_size_limit_bytes: 1048576,
 };
 
-type Tab = 'request' | 'assertions' | 'history';
+type Tab = 'request' | 'assertions' | 'history' | 'security';
 
 function StatusBadge({ status, code }: { status: ExecutionResult['statusLabel']; code: number | null }) {
   const tone =
@@ -59,6 +60,7 @@ export default function HomePage() {
   const [bulkRun, setBulkRun] = useState<BulkRunBatch | null>(null);
   const [bulkRunning, setBulkRunning] = useState(false);
   const [darkMode, setDarkMode] = useState(false);
+  const [securityReport, setSecurityReport] = useState<SecurityReport | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -103,6 +105,7 @@ export default function HomePage() {
     setBodyText('');
     setActiveTab('request');
     setRunResult(null);
+    setSecurityReport(null);
   }
 
   function editEndpoint(endpoint: EndpointRecord): void {
@@ -120,6 +123,7 @@ export default function HomePage() {
     setBodyText(endpoint.body ? JSON.stringify(endpoint.body, null, 2) : '');
     setActiveTab('request');
     setRunResult(null);
+    setSecurityReport(null);
     void endpointService.getAssertions(endpoint.id).then((saved) => {
       setAssertions(saved ?? {});
       setAssertionJsonSchema(saved?.json_schema ? JSON.stringify(saved.json_schema, null, 2) : '');
@@ -239,6 +243,17 @@ export default function HomePage() {
       ));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not load history');
+    }
+  }
+
+  async function loadSecurityCheck(): Promise<void> {
+    if (!editingId) return;
+    setError(null);
+    try {
+      const result = await endpointService.securityCheck(editingId);
+      setSecurityReport(result.report);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not run security check');
     }
   }
 
@@ -377,6 +392,13 @@ export default function HomePage() {
                     ))}
                   </div>
                 )}
+                {runResult.securityReport && (
+                  <div className="run-security-summary">
+                    <strong>Security score</strong>
+                    <span>{runResult.securityReport.score}/100</span>
+                    <span>{runResult.securityReport.passed ? 'No blocked checks' : 'Blocked checks found'}</span>
+                  </div>
+                )}
                 <pre className="response-body">{runResult.formattedBody || '(empty response body)'}</pre>
               </section>
             )}
@@ -393,7 +415,7 @@ export default function HomePage() {
 
             {editingId && (
               <div className="tabs" role="tablist">
-                {(['request', 'assertions', 'history'] as Tab[]).map((tab) => (
+                {(['request', 'assertions', 'history', 'security'] as Tab[]).map((tab) => (
                   <button
                     key={tab}
                     className={activeTab === tab ? 'tab-active' : ''}
@@ -403,6 +425,7 @@ export default function HomePage() {
                     onClick={() => {
                       setActiveTab(tab);
                       if (tab === 'history') void loadHistory();
+                      if (tab === 'security') void loadSecurityCheck();
                     }}
                   >
                     {tab[0].toUpperCase() + tab.slice(1)}
@@ -477,12 +500,39 @@ export default function HomePage() {
                         ))}
                       </div>
                     )}
+
                     <div className="pagination">
                       <button type="button" disabled={history.page <= 1} onClick={() => void loadHistory(history.page - 1)}>Previous</button>
                       <span>Page {history.page} of {Math.max(history.totalPages, 1)}</span>
                       <button type="button" disabled={history.page >= history.totalPages} onClick={() => void loadHistory(history.page + 1)}>Next</button>
                     </div>
                   </>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'security' && editingId && (
+              <div className="security-panel">
+                <div className="security-heading">
+                  <div>
+                    <span className="section-kicker">Security review</span>
+                    <strong>{securityReport ? `${securityReport.score}/100` : 'Not checked'}</strong>
+                  </div>
+                  <button className="button-secondary" type="button" onClick={() => void loadSecurityCheck()}>
+                    Run check
+                  </button>
+                </div>
+                {securityReport ? (
+                  <div className="security-findings">
+                    {securityReport.findings.map((finding) => (
+                      <article className={`security-finding security-${finding.severity}`} key={finding.code}>
+                        <strong>{finding.severity === 'pass' ? 'PASS' : finding.severity === 'blocked' ? 'BLOCKED' : finding.severity === 'warning' ? 'WARNING' : 'INFO'} · {finding.title}</strong>
+                        <span>{finding.detail}</span>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="history-empty">Run a security check to review this endpoint.</div>
                 )}
               </div>
             )}
