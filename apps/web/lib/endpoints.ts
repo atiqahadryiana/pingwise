@@ -73,6 +73,24 @@ export interface RunHistoryPage {
   totalPages: number;
 }
 
+export interface BulkRunItem {
+  endpointId: string;
+  name: string;
+  status: 'pending' | 'running' | 'passed' | 'failed';
+  result: ExecutionResult | null;
+}
+
+export interface BulkRunBatch {
+  id: string;
+  status: 'running' | 'completed';
+  total: number;
+  completed: number;
+  progress: number;
+  passed: number;
+  failed: number;
+  items: BulkRunItem[];
+}
+
 const apiBaseUrl =
   process.env.NEXT_PUBLIC_PINGWISE_API_URL ?? 'http://127.0.0.1:3001/api';
 
@@ -168,5 +186,17 @@ export const endpointService = {
       { cache: 'no-store' },
     );
     return parseResponse<RunHistoryPage>(response);
+  },
+
+  async startBulkRun(): Promise<BulkRunBatch> {
+    const response = await fetch(`${apiBaseUrl}/bulk/runs`, { method: 'POST' });
+    return parseResponse<BulkRunBatch>(response);
+  },
+
+  async getBulkRun(id: string): Promise<BulkRunBatch> {
+    const response = await fetch(`${apiBaseUrl}/bulk/runs/${encodeURIComponent(id)}`, {
+      cache: 'no-store',
+    });
+    return parseResponse<BulkRunBatch>(response);
   },
 };

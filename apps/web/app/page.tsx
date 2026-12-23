@@ -9,6 +9,7 @@ import {
   type HttpMethod,
   type AssertionInput,
   type RunHistoryPage,
+  type BulkRunBatch,
 } from '../lib/endpoints';
 
 const emptyForm: EndpointInput = {
@@ -35,6 +36,8 @@ export default function HomePage() {
   const [assertionJsonSchema, setAssertionJsonSchema] = useState('');
   const [assertionFieldExpected, setAssertionFieldExpected] = useState('');
   const [history, setHistory] = useState<RunHistoryPage | null>(null);
+  const [bulkRun, setBulkRun] = useState<BulkRunBatch | null>(null);
+  const [bulkRunning, setBulkRunning] = useState(false);
   const [historyStatus, setHistoryStatus] = useState('');
   const [historyFrom, setHistoryFrom] = useState('');
   const [historyTo, setHistoryTo] = useState('');
@@ -224,6 +227,25 @@ export default function HomePage() {
     }
   }
 
+  async function runEveryEndpoint(): Promise<void> {
+    setBulkRunning(true);
+    setError(null);
+    try {
+      const started = await endpointService.startBulkRun();
+      setBulkRun(started);
+      let current = started;
+      while (current.status !== 'completed') {
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        current = await endpointService.getBulkRun(started.id);
+        setBulkRun(current);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not start bulk run');
+    } finally {
+      setBulkRunning(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="mx-auto grid min-h-screen max-w-7xl grid-cols-1 md:grid-cols-[220px_1fr]">
@@ -242,14 +264,45 @@ export default function HomePage() {
         <section className="p-5 md:p-8">
           <div className="flex items-center justify-between">
             <h2 className="text-2xl font-bold">Endpoints</h2>
-            <button className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" type="button" onClick={resetForm}>
-              New endpoint
-            </button>
+            <div className="flex gap-2">
+              <button className="rounded-lg border border-emerald-700 px-4 py-2 text-sm font-semibold text-emerald-700 disabled:opacity-40" type="button" disabled={bulkRunning || loading || endpoints.length === 0} onClick={() => void runEveryEndpoint()}>
+                {bulkRunning ? 'Running all...' : 'Run All'}
+              </button>
+              <button className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" type="button" onClick={resetForm}>
+                New endpoint
+              </button>
+            </div>
           </div>
 
           {error && (
             <div className="mt-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
               {error}
+            </div>
+          )}
+          {bulkRun && (
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" aria-live="polite">
+              <div className="flex items-center justify-between text-sm">
+                <strong>Bulk run</strong>
+                <span>{bulkRun.completed}/{bulkRun.total} complete • {bulkRun.passed} passed • {bulkRun.failed} failed</span>
+              </div>
+              <div className="mt-3 h-3 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
+                <div className="h-full bg-emerald-600 transition-[width]" style={{ width: `${bulkRun.progress}%` }} />
+              </div>
+              <div className="mt-2 text-right text-xs font-semibold">{bulkRun.progress}%</div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                {bulkRun.items.map((item) => (
+                  <div className="flex items-center justify-between rounded border border-slate-200 px-3 py-2 text-xs" key={item.endpointId}>
+                    <span>{item.name}</span>
+                    <span className={
+                      item.status === 'passed' ? 'text-green-700'
+                        : item.status === 'failed' ? 'text-red-700'
+                          : 'text-slate-500'
+                    }>
+                      {item.status === 'pending' ? 'Pending' : item.status === 'running' ? 'Running' : item.status === 'passed' ? 'PASS' : 'FAIL'}
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

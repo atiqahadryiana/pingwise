@@ -19,6 +19,13 @@ export class RunsService {
   ) {}
 
   async runEndpoint(endpointId: string): Promise<ExecutionResult> {
+    return this.runEndpointForTrigger(endpointId, 'manual');
+  }
+
+  async runEndpointForTrigger(
+    endpointId: string,
+    triggerType: RunTriggerType,
+  ): Promise<ExecutionResult> {
     const endpoint = await this.endpoints.findOne(endpointId);
     const allowPrivateTargets =
       this.config.get<string>('PINGWISE_ALLOW_PRIVATE_TARGETS', 'false').toLowerCase() === 'true';
@@ -40,7 +47,7 @@ export class RunsService {
       passed: assertionResults.every((result) => result.passed),
       assertionResults,
     };
-    await this.saveRun(endpointId, result, 'manual');
+    await this.saveRun(endpointId, result, triggerType);
     return result;
   }
 
