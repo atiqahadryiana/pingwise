@@ -8,6 +8,7 @@ import {
   type ExecutionResult,
   type HttpMethod,
   type AssertionInput,
+  type RunHistoryPage,
 } from '../lib/endpoints';
 
 const emptyForm: EndpointInput = {
@@ -29,10 +30,14 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [runResult, setRunResult] = useState<ExecutionResult | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'request' | 'assertions'>('request');
+  const [activeTab, setActiveTab] = useState<'request' | 'assertions' | 'history'>('request');
   const [assertions, setAssertions] = useState<AssertionInput>({});
   const [assertionJsonSchema, setAssertionJsonSchema] = useState('');
   const [assertionFieldExpected, setAssertionFieldExpected] = useState('');
+  const [history, setHistory] = useState<RunHistoryPage | null>(null);
+  const [historyStatus, setHistoryStatus] = useState('');
+  const [historyFrom, setHistoryFrom] = useState('');
+  const [historyTo, setHistoryTo] = useState('');
 
   async function loadEndpoints(): Promise<void> {
     setLoading(true);
@@ -126,6 +131,23 @@ export default function HomePage() {
       });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not save assertions');
+    }
+  }
+
+  async function loadHistory(page = 1): Promise<void> {
+    if (!editingId) return;
+    setError(null);
+    try {
+      setHistory(await endpointService.history(
+        editingId,
+        page,
+        10,
+        historyStatus || undefined,
+        historyFrom ? `${historyFrom}T00:00:00.000Z` : undefined,
+        historyTo ? `${historyTo}T23:59:59.999Z` : undefined,
+      ));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not load history');
     }
   }
 
@@ -305,6 +327,7 @@ export default function HomePage() {
                 <div className="mt-3 flex gap-2 border-b border-slate-200 pb-3">
                   <button type="button" className={`rounded px-3 py-1 text-xs ${activeTab === 'request' ? 'bg-slate-900 text-white' : 'border border-slate-300'}`} onClick={() => setActiveTab('request')}>Request</button>
                   <button type="button" className={`rounded px-3 py-1 text-xs ${activeTab === 'assertions' ? 'bg-slate-900 text-white' : 'border border-slate-300'}`} onClick={() => setActiveTab('assertions')}>Assertions</button>
+                  <button type="button" className={`rounded px-3 py-1 text-xs ${activeTab === 'history' ? 'bg-slate-900 text-white' : 'border border-slate-300'}`} onClick={() => { setActiveTab('history'); void loadHistory(); }}>History</button>
                 </div>
               )}
               {activeTab === 'request' && (
@@ -369,6 +392,63 @@ export default function HomePage() {
                     <textarea className="mt-1 min-h-28 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" value={assertionJsonSchema} onChange={(event) => setAssertionJsonSchema(event.target.value)} />
                   </label>
                   <button className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" type="button" onClick={() => void saveAssertions()}>Save assertions</button>
+                </div>
+              )}
+              {activeTab === 'history' && (
+                <div className="mt-4">
+                  <div className="grid gap-3">
+                    <label className="text-sm">Status
+                      <select className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" value={historyStatus} onChange={(event) => setHistoryStatus(event.target.value)}>
+                        <option value="">All results</option>
+                        <option value="pass">Pass</option>
+                        <option value="fail">Fail</option>
+                        <option value="2xx">2xx</option>
+                        <option value="3xx">3xx</option>
+                        <option value="4xx">4xx</option>
+                        <option value="5xx">5xx</option>
+                        <option value="failed">Failed</option>
+                      </select>
+                    </label>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="text-sm">From
+                        <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" type="date" value={historyFrom} onChange={(event) => setHistoryFrom(event.target.value)} />
+                      </label>
+                      <label className="text-sm">To
+                        <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" type="date" value={historyTo} onChange={(event) => setHistoryTo(event.target.value)} />
+                      </label>
+                    </div>
+                    <button className="rounded-lg border border-slate-300 px-3 py-2 text-sm" type="button" onClick={() => void loadHistory(1)}>Apply filters</button>
+                  </div>
+                  {history && (
+                    <div className="mt-4 grid gap-3">
+                      {history.items.length === 0 && (
+                        <p className="rounded-lg border border-dashed border-slate-300 p-5 text-center text-sm text-slate-500">No runs match these filters.</p>
+                      )}
+                      {history.items.map((run) => (
+                        <article className="rounded-lg border border-slate-200 p-3" key={run.id}>
+                          <div className="flex items-center justify-between gap-2">
+                            <strong className={run.passed ? 'text-green-700' : 'text-red-700'}>
+                              {run.passed ? 'PASS' : 'FAIL'}{run.status_code !== null ? ` ${run.status_code}` : ' Failed'}
+                            </strong>
+                            <span className="text-xs text-slate-500">{run.response_time_ms ?? 0} ms</span>
+                          </div>
+                          <p className="mt-1 text-xs text-slate-500">{new Date(run.created_at).toLocaleString()} • {run.trigger_type}</p>
+                          {run.error_message && <p className="mt-2 text-xs text-red-700">{run.error_message}</p>}
+                          {run.response_body && (
+                            <details className="mt-2">
+                              <summary className="cursor-pointer text-xs">Response body</summary>
+                              <pre className="mt-2 max-h-40 overflow-auto rounded bg-slate-950 p-3 text-xs text-slate-100">{run.response_body}</pre>
+                            </details>
+                          )}
+                        </article>
+                      ))}
+                      <div className="flex items-center justify-between text-sm">
+                        <button className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40" type="button" disabled={history.page <= 1} onClick={() => void loadHistory(history.page - 1)}>Previous</button>
+                        <span>Page {history.page} of {Math.max(history.totalPages, 1)}</span>
+                        <button className="rounded border border-slate-300 px-3 py-1 disabled:opacity-40" type="button" disabled={history.page >= history.totalPages} onClick={() => void loadHistory(history.page + 1)}>Next</button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </form>

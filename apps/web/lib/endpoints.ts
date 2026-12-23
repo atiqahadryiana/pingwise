@@ -52,6 +52,27 @@ export interface AssertionInput {
   json_schema?: Record<string, unknown>;
 }
 
+export interface RunRecord {
+  id: string;
+  endpoint_id: string;
+  environment_id: string | null;
+  status_code: number | null;
+  response_time_ms: number | null;
+  response_body: string | null;
+  passed: boolean | null;
+  trigger_type: 'manual' | 'bulk' | 'schedule' | 'chain';
+  error_message: string | null;
+  created_at: string;
+}
+
+export interface RunHistoryPage {
+  items: RunRecord[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
 const apiBaseUrl =
   process.env.NEXT_PUBLIC_PINGWISE_API_URL ?? 'http://127.0.0.1:3001/api';
 
@@ -125,5 +146,27 @@ export const endpointService = {
       body: JSON.stringify(input),
     });
     return parseResponse<AssertionInput>(response);
+  },
+
+  async history(
+    id: string,
+    page: number,
+    pageSize: number,
+    status?: string,
+    from?: string,
+    to?: string,
+  ): Promise<RunHistoryPage> {
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+    });
+    if (status) params.set('status', status);
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const response = await fetch(
+      `${apiBaseUrl}/endpoints/${encodeURIComponent(id)}/history?${params.toString()}`,
+      { cache: 'no-store' },
+    );
+    return parseResponse<RunHistoryPage>(response);
   },
 };
