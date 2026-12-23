@@ -1,0 +1,239 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import {
+  endpointService,
+  type EndpointInput,
+  type EndpointRecord,
+  type HttpMethod,
+} from '../lib/endpoints';
+
+const emptyForm: EndpointInput = {
+  name: '',
+  method: 'GET',
+  url: '',
+  headers: {},
+};
+
+export default function HomePage() {
+  const [endpoints, setEndpoints] = useState<EndpointRecord[]>([]);
+  const [form, setForm] = useState<EndpointInput>(emptyForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [headersText, setHeadersText] = useState('{}');
+  const [bodyText, setBodyText] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function loadEndpoints(): Promise<void> {
+    setLoading(true);
+    setError(null);
+    try {
+      setEndpoints(await endpointService.list());
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not load endpoints');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+    endpointService
+      .list()
+      .then((items) => {
+        if (active) {
+          setEndpoints(items);
+          setLoading(false);
+        }
+      })
+      .catch((caught) => {
+        if (active) {
+          setError(caught instanceof Error ? caught.message : 'Could not load endpoints');
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  function resetForm(): void {
+    setEditingId(null);
+    setForm(emptyForm);
+    setHeadersText('{}');
+    setBodyText('');
+  }
+
+  function editEndpoint(endpoint: EndpointRecord): void {
+    setEditingId(endpoint.id);
+    setForm({
+      name: endpoint.name,
+      method: endpoint.method,
+      url: endpoint.url,
+      headers: endpoint.headers,
+      body: endpoint.body ?? undefined,
+    });
+    setHeadersText(JSON.stringify(endpoint.headers, null, 2));
+    setBodyText(endpoint.body ? JSON.stringify(endpoint.body, null, 2) : '');
+  }
+
+  async function submitEndpoint(event: React.FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    setError(null);
+
+    let headers: Record<string, string>;
+    let body: Record<string, unknown> | undefined;
+    try {
+      const parsedHeaders: unknown = JSON.parse(headersText);
+      if (typeof parsedHeaders !== 'object' || parsedHeaders === null || Array.isArray(parsedHeaders)) {
+        throw new Error('Headers must be a JSON object');
+      }
+      headers = parsedHeaders as Record<string, string>;
+      if (Object.values(headers).some((value) => typeof value !== 'string')) {
+        throw new Error('Header values must be strings');
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Invalid headers JSON');
+      return;
+    }
+
+    if (bodyText.trim()) {
+      try {
+        const parsedBody: unknown = JSON.parse(bodyText);
+        if (typeof parsedBody !== 'object' || parsedBody === null || Array.isArray(parsedBody)) {
+          throw new Error('Body must be a JSON object');
+        }
+        body = parsedBody as Record<string, unknown>;
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : 'Invalid body JSON');
+        return;
+      }
+    }
+
+    const input: EndpointInput = { ...form, headers, body };
+    try {
+      if (editingId) {
+        await endpointService.update(editingId, input);
+      } else {
+        await endpointService.create(input);
+      }
+      resetForm();
+      await loadEndpoints();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save endpoint');
+    }
+  }
+
+  async function deleteEndpoint(id: string): Promise<void> {
+    setError(null);
+    try {
+      await endpointService.remove(id);
+      if (editingId === id) {
+        resetForm();
+      }
+      await loadEndpoints();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not delete endpoint');
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+      <div className="mx-auto grid min-h-screen max-w-7xl grid-cols-1 md:grid-cols-[220px_1fr]">
+        <aside className="border-b border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 md:border-b-0 md:border-r">
+          <h1 className="text-xl font-bold">Pingwise</h1>
+          <nav className="mt-6 flex gap-2 md:grid" aria-label="Main navigation">
+            <button className="rounded-lg bg-slate-900 px-3 py-2 text-left text-sm text-white dark:bg-slate-100 dark:text-slate-900" type="button">
+              Endpoints
+            </button>
+            <button className="rounded-lg px-3 py-2 text-left text-sm text-slate-500" type="button" disabled>
+              Environments
+            </button>
+          </nav>
+        </aside>
+
+        <section className="p-5 md:p-8">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-bold">Endpoints</h2>
+            <button className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" type="button" onClick={resetForm}>
+              New endpoint
+            </button>
+          </div>
+
+          {error && (
+            <div className="mt-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800" role="alert">
+              {error}
+            </div>
+          )}
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+            <div>
+              {loading && <p className="text-sm text-slate-500">Loading endpoints...</p>}
+              {!loading && endpoints.length === 0 && (
+                <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700">
+                  No endpoints yet. Create one to get started.
+                </div>
+              )}
+              <div className="grid gap-3">
+                {endpoints.map((endpoint) => (
+                  <article className="rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" key={endpoint.id}>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="rounded bg-slate-100 px-2 py-1 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            {endpoint.method}
+                          </span>
+                          <h3 className="font-semibold">{endpoint.name}</h3>
+                        </div>
+                        <p className="mt-2 truncate text-sm text-slate-500">{endpoint.url}</p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button className="rounded border border-slate-300 px-3 py-1 text-xs" type="button" onClick={() => editEndpoint(endpoint)}>Edit</button>
+                        <button className="rounded border border-red-300 px-3 py-1 text-xs text-red-700" type="button" onClick={() => void deleteEndpoint(endpoint.id)}>Delete</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+
+            <form className="h-fit rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" onSubmit={(event) => void submitEndpoint(event)}>
+              <h3 className="font-semibold">{editingId ? 'Edit endpoint' : 'Add endpoint'}</h3>
+              <label className="mt-4 block text-sm">
+                Name
+                <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950" required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
+              </label>
+              <div className="mt-4 grid grid-cols-[110px_1fr] gap-3">
+                <label className="text-sm">
+                  Method
+                  <select className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950" value={form.method} onChange={(event) => setForm({ ...form, method: event.target.value as HttpMethod })}>
+                    <option>GET</option>
+                    <option>POST</option>
+                    <option>PUT</option>
+                    <option>DELETE</option>
+                  </select>
+                </label>
+                <label className="text-sm">
+                  URL
+                  <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950" required type="url" maxLength={2048} value={form.url} onChange={(event) => setForm({ ...form, url: event.target.value })} />
+                </label>
+              </div>
+              <label className="mt-4 block text-sm">
+                Headers JSON
+                <textarea className="mt-1 min-h-24 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-950" value={headersText} onChange={(event) => setHeadersText(event.target.value)} />
+              </label>
+              <label className="mt-4 block text-sm">
+                Optional body JSON
+                <textarea className="mt-1 min-h-24 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-950" value={bodyText} onChange={(event) => setBodyText(event.target.value)} />
+              </label>
+              <button className="mt-5 w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" type="submit">
+                {editingId ? 'Save changes' : 'Create endpoint'}
+              </button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}

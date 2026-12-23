@@ -1,0 +1,77 @@
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
+
+export interface EndpointRecord {
+  id: string;
+  name: string;
+  method: HttpMethod;
+  url: string;
+  headers: Record<string, string>;
+  body: Record<string, unknown> | null;
+  timeout_ms: number;
+  response_size_limit_bytes: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EndpointInput {
+  name: string;
+  method: HttpMethod;
+  url: string;
+  headers: Record<string, string>;
+  body?: Record<string, unknown>;
+}
+
+const apiBaseUrl =
+  process.env.NEXT_PUBLIC_PINGWISE_API_URL ?? 'http://127.0.0.1:3001/api';
+
+async function parseResponse<T>(response: Response): Promise<T> {
+  const text = await response.text();
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    if (text) {
+      try {
+        const parsed: unknown = JSON.parse(text);
+        if (typeof parsed === 'object' && parsed !== null && 'message' in parsed) {
+          const value = (parsed as { message: unknown }).message;
+          message = Array.isArray(value) ? value.join(', ') : String(value);
+        }
+      } catch {
+        message = text;
+      }
+    }
+    throw new Error(message);
+  }
+  return text ? (JSON.parse(text) as T) : ({} as T);
+}
+
+export const endpointService = {
+  async list(): Promise<EndpointRecord[]> {
+    const response = await fetch(`${apiBaseUrl}/endpoints`, { cache: 'no-store' });
+    return parseResponse<EndpointRecord[]>(response);
+  },
+
+  async create(input: EndpointInput): Promise<EndpointRecord> {
+    const response = await fetch(`${apiBaseUrl}/endpoints`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    return parseResponse<EndpointRecord>(response);
+  },
+
+  async update(id: string, input: EndpointInput): Promise<EndpointRecord> {
+    const response = await fetch(`${apiBaseUrl}/endpoints/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    return parseResponse<EndpointRecord>(response);
+  },
+
+  async remove(id: string): Promise<void> {
+    const response = await fetch(`${apiBaseUrl}/endpoints/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+    await parseResponse<{ deleted: true }>(response);
+  },
+};

@@ -1,0 +1,19 @@
+{
+  "name": "pingwise",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @pingwise/api\" \"npm run dev -w @pingwise/web\"",
+    "build": "npm run build -w @pingwise/api && npm run build -w @pingwise/web",
+    "lint": "npm run lint -w @pingwise/api && npm run lint -w @pingwise/web",
+    "typecheck": "npm run typecheck -w @pingwise/api && npm run typecheck -w @pingwise/web",
+    "test": "npm run test -w @pingwise/api -- --runInBand && npm run test -w @pingwise/web -- --run",
+    "test:api": "npm run test -w @pingwise/api -- --runInBand",
+    "test:web": "npm run test -w @pingwise/web -- --run"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  }
+}
