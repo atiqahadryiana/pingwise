@@ -25,6 +25,12 @@ export function createMockServer(): import('node:http').Server {
       return;
     }
 
+    if (path === '/redirect-cloud') {
+      response.writeHead(302, { Location: 'http://169.254.169.254/latest/meta-data/' });
+      response.end();
+      return;
+    }
+
     if (path === '/not-found') {
       sendJson(response, 404, { error: 'missing' });
       return;

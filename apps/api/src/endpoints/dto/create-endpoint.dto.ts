@@ -1,4 +1,4 @@
-import { IsEnum, IsObject, IsOptional, IsString, IsUrl, MaxLength } from 'class-validator';
+import { IsEnum, IsInt, IsObject, IsOptional, IsString, IsUrl, MaxLength, Min } from 'class-validator';
 import type { HttpMethod } from '../endpoint.types';
 
 export class CreateEndpointDto {
@@ -19,4 +19,14 @@ export class CreateEndpointDto {
   @IsOptional()
   @IsObject()
   body?: Record<string, unknown>;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  timeout_ms?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  response_size_limit_bytes?: number;
 }

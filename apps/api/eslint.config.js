@@ -20,7 +20,12 @@ module.exports = [
     },
   },
   {
-    files: ['src/app.module.ts', 'src/endpoints/endpoints.module.ts'],
+    files: [
+      'src/app.module.ts',
+      'src/endpoints/endpoints.module.ts',
+      'src/execution/execution.module.ts',
+      'src/runs/runs.module.ts',
+    ],
     rules: {
       '@typescript-eslint/no-extraneous-class': 'off',
     },

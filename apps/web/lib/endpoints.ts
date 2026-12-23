@@ -19,6 +19,22 @@ export interface EndpointInput {
   url: string;
   headers: Record<string, string>;
   body?: Record<string, unknown>;
+  timeout_ms: number;
+  response_size_limit_bytes: number;
+}
+
+export interface ExecutionResult {
+  statusCode: number | null;
+  statusLabel: 'Success' | 'Redirect' | 'Client Error' | 'Server Error' | 'Failed';
+  responseTimeMs: number;
+  body: string;
+  formattedBody: string;
+  contentType: string | null;
+  isJson: boolean;
+  passed: boolean;
+  error: string | null;
+  oversize: boolean;
+  redirectUrl: string | null;
 }
 
 const apiBaseUrl =
@@ -73,5 +89,12 @@ export const endpointService = {
       method: 'DELETE',
     });
     await parseResponse<{ deleted: true }>(response);
+  },
+
+  async run(id: string): Promise<ExecutionResult> {
+    const response = await fetch(`${apiBaseUrl}/endpoints/${encodeURIComponent(id)}/run`, {
+      method: 'POST',
+    });
+    return parseResponse<ExecutionResult>(response);
   },
 };

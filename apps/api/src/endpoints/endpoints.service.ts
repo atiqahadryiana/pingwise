@@ -10,6 +10,8 @@ interface InsertEndpointPayload {
   url: string;
   headers: Record<string, string>;
   body: Record<string, unknown> | null;
+  timeout_ms: number;
+  response_size_limit_bytes: number;
 }
 
 @Injectable()
@@ -55,6 +57,8 @@ export class EndpointsService {
       url: dto.url,
       headers: dto.headers,
       body: dto.body ?? null,
+      timeout_ms: dto.timeout_ms ?? 10000,
+      response_size_limit_bytes: dto.response_size_limit_bytes ?? 1048576,
     };
     const { data, error } = await this.database
       .getClient()

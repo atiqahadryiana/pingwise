@@ -5,6 +5,7 @@ import {
   endpointService,
   type EndpointInput,
   type EndpointRecord,
+  type ExecutionResult,
   type HttpMethod,
 } from '../lib/endpoints';
 
@@ -13,6 +14,8 @@ const emptyForm: EndpointInput = {
   method: 'GET',
   url: '',
   headers: {},
+  timeout_ms: 10000,
+  response_size_limit_bytes: 1048576,
 };
 
 export default function HomePage() {
@@ -23,6 +26,8 @@ export default function HomePage() {
   const [bodyText, setBodyText] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [runResult, setRunResult] = useState<ExecutionResult | null>(null);
+  const [runningId, setRunningId] = useState<string | null>(null);
 
   async function loadEndpoints(): Promise<void> {
     setLoading(true);
@@ -73,6 +78,8 @@ export default function HomePage() {
       url: endpoint.url,
       headers: endpoint.headers,
       body: endpoint.body ?? undefined,
+      timeout_ms: endpoint.timeout_ms,
+      response_size_limit_bytes: endpoint.response_size_limit_bytes,
     });
     setHeadersText(JSON.stringify(endpoint.headers, null, 2));
     setBodyText(endpoint.body ? JSON.stringify(endpoint.body, null, 2) : '');
@@ -138,6 +145,19 @@ export default function HomePage() {
     }
   }
 
+  async function runEndpoint(id: string): Promise<void> {
+    setRunningId(id);
+    setError(null);
+    setRunResult(null);
+    try {
+      setRunResult(await endpointService.run(id));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not run endpoint');
+    } finally {
+      setRunningId(null);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
       <div className="mx-auto grid min-h-screen max-w-7xl grid-cols-1 md:grid-cols-[220px_1fr]">
@@ -189,6 +209,9 @@ export default function HomePage() {
                         <p className="mt-2 truncate text-sm text-slate-500">{endpoint.url}</p>
                       </div>
                       <div className="flex gap-2">
+                        <button className="rounded border border-emerald-300 px-3 py-1 text-xs text-emerald-700" type="button" disabled={runningId === endpoint.id} onClick={() => void runEndpoint(endpoint.id)}>
+                          {runningId === endpoint.id ? 'Running...' : 'Run Test'}
+                        </button>
                         <button className="rounded border border-slate-300 px-3 py-1 text-xs" type="button" onClick={() => editEndpoint(endpoint)}>Edit</button>
                         <button className="rounded border border-red-300 px-3 py-1 text-xs text-red-700" type="button" onClick={() => void deleteEndpoint(endpoint.id)}>Delete</button>
                       </div>
@@ -196,6 +219,30 @@ export default function HomePage() {
                   </article>
                 ))}
               </div>
+              {runResult && (
+                <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900" aria-live="polite">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <span className={`rounded px-2 py-1 text-xs font-bold ${
+                      runResult.statusCode !== null && runResult.statusCode >= 200 && runResult.statusCode < 300
+                        ? 'bg-green-100 text-green-800'
+                        : runResult.statusCode !== null && runResult.statusCode >= 300 && runResult.statusCode < 500
+                          ? 'bg-yellow-100 text-yellow-800'
+                          : 'bg-red-100 text-red-800'
+                    }`}>
+                      {runResult.statusLabel}
+                      {runResult.statusCode !== null ? ` ${runResult.statusCode}` : ''}
+                    </span>
+                    <span className="text-sm text-slate-600 dark:text-slate-300">{runResult.responseTimeMs} ms</span>
+                    {runResult.error && <span className="text-sm text-red-700">{runResult.error}</span>}
+                  </div>
+                  {runResult.redirectUrl && (
+                    <p className="mt-3 text-sm text-slate-500">Redirect: {runResult.redirectUrl}</p>
+                  )}
+                  <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100">
+                    {runResult.formattedBody || '(empty response body)'}
+                  </pre>
+                </div>
+              )}
             </div>
 
             <form className="h-fit rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" onSubmit={(event) => void submitEndpoint(event)}>
@@ -227,6 +274,16 @@ export default function HomePage() {
                 Optional body JSON
                 <textarea className="mt-1 min-h-24 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-xs dark:border-slate-700 dark:bg-slate-950" value={bodyText} onChange={(event) => setBodyText(event.target.value)} />
               </label>
+              <div className="mt-4 grid grid-cols-2 gap-3">
+                <label className="text-sm">
+                  Timeout (ms)
+                  <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950" required min={1} type="number" value={form.timeout_ms} onChange={(event) => setForm({ ...form, timeout_ms: Number(event.target.value) })} />
+                </label>
+                <label className="text-sm">
+                  Size limit (bytes)
+                  <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950" required min={1} type="number" value={form.response_size_limit_bytes} onChange={(event) => setForm({ ...form, response_size_limit_bytes: Number(event.target.value) })} />
+                </label>
+              </div>
               <button className="mt-5 w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" type="submit">
                 {editingId ? 'Save changes' : 'Create endpoint'}
               </button>
