@@ -7,6 +7,7 @@ import {
   type EndpointRecord,
   type ExecutionResult,
   type HttpMethod,
+  type AssertionInput,
 } from '../lib/endpoints';
 
 const emptyForm: EndpointInput = {
@@ -28,6 +29,10 @@ export default function HomePage() {
   const [error, setError] = useState<string | null>(null);
   const [runResult, setRunResult] = useState<ExecutionResult | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'request' | 'assertions'>('request');
+  const [assertions, setAssertions] = useState<AssertionInput>({});
+  const [assertionJsonSchema, setAssertionJsonSchema] = useState('');
+  const [assertionFieldExpected, setAssertionFieldExpected] = useState('');
 
   async function loadEndpoints(): Promise<void> {
     setLoading(true);
@@ -83,6 +88,45 @@ export default function HomePage() {
     });
     setHeadersText(JSON.stringify(endpoint.headers, null, 2));
     setBodyText(endpoint.body ? JSON.stringify(endpoint.body, null, 2) : '');
+    setActiveTab('request');
+    void endpointService.getAssertions(endpoint.id).then((saved) => {
+      setAssertions(saved ?? {});
+      setAssertionJsonSchema(saved?.json_schema ? JSON.stringify(saved.json_schema, null, 2) : '');
+      setAssertionFieldExpected(saved?.response_field_expected !== undefined
+        ? JSON.stringify(saved.response_field_expected)
+        : '');
+    }).catch((caught) => {
+      setError(caught instanceof Error ? caught.message : 'Could not load assertions');
+    });
+  }
+
+  async function saveAssertions(): Promise<void> {
+    if (!editingId) {
+      setError('Select an endpoint before configuring assertions');
+      return;
+    }
+    setError(null);
+    try {
+      let jsonSchema: Record<string, unknown> | undefined;
+      let fieldExpected: unknown;
+      if (assertionJsonSchema.trim()) {
+        const parsed: unknown = JSON.parse(assertionJsonSchema);
+        if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+          throw new Error('JSON schema must be a JSON object');
+        }
+        jsonSchema = parsed as Record<string, unknown>;
+      }
+      if (assertionFieldExpected.trim()) {
+        fieldExpected = JSON.parse(assertionFieldExpected);
+      }
+      await endpointService.saveAssertions(editingId, {
+        ...assertions,
+        json_schema: jsonSchema,
+        response_field_expected: fieldExpected,
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save assertions');
+    }
   }
 
   async function submitEndpoint(event: React.FormEvent<HTMLFormElement>): Promise<void> {
@@ -238,6 +282,16 @@ export default function HomePage() {
                   {runResult.redirectUrl && (
                     <p className="mt-3 text-sm text-slate-500">Redirect: {runResult.redirectUrl}</p>
                   )}
+                  {runResult.assertionResults?.length > 0 && (
+                    <div className="mt-3 grid gap-2">
+                      {runResult.assertionResults.map((result) => (
+                        <div className={`rounded-lg border px-3 py-2 text-sm ${result.passed ? 'border-green-300 bg-green-50 text-green-800' : 'border-red-300 bg-red-50 text-red-800'}`} key={result.name}>
+                          <strong>{result.passed ? 'PASS' : 'FAIL'} — {result.name}</strong>
+                          <div>{result.reason}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                   <pre className="mt-3 max-h-80 overflow-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100">
                     {runResult.formattedBody || '(empty response body)'}
                   </pre>
@@ -247,6 +301,14 @@ export default function HomePage() {
 
             <form className="h-fit rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" onSubmit={(event) => void submitEndpoint(event)}>
               <h3 className="font-semibold">{editingId ? 'Edit endpoint' : 'Add endpoint'}</h3>
+              {editingId && (
+                <div className="mt-3 flex gap-2 border-b border-slate-200 pb-3">
+                  <button type="button" className={`rounded px-3 py-1 text-xs ${activeTab === 'request' ? 'bg-slate-900 text-white' : 'border border-slate-300'}`} onClick={() => setActiveTab('request')}>Request</button>
+                  <button type="button" className={`rounded px-3 py-1 text-xs ${activeTab === 'assertions' ? 'bg-slate-900 text-white' : 'border border-slate-300'}`} onClick={() => setActiveTab('assertions')}>Assertions</button>
+                </div>
+              )}
+              {activeTab === 'request' && (
+              <>
               <label className="mt-4 block text-sm">
                 Name
                 <input className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-950" required maxLength={120} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
@@ -287,6 +349,28 @@ export default function HomePage() {
               <button className="mt-5 w-full rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" type="submit">
                 {editingId ? 'Save changes' : 'Create endpoint'}
               </button>
+              </>
+              )}
+              {activeTab === 'assertions' && (
+                <div className="mt-4 grid gap-4">
+                  <label className="text-sm">Expected status
+                    <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" min={100} max={599} type="number" value={assertions.expected_status ?? ''} onChange={(event) => setAssertions({ ...assertions, expected_status: event.target.value ? Number(event.target.value) : undefined })} />
+                  </label>
+                  <label className="text-sm">Response field JSONPath
+                    <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="$.token" value={assertions.response_field_jsonpath ?? ''} onChange={(event) => setAssertions({ ...assertions, response_field_jsonpath: event.target.value || undefined })} />
+                  </label>
+                  <label className="text-sm">Expected field value (JSON)
+                    <textarea className="mt-1 min-h-16 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" value={assertionFieldExpected} onChange={(event) => setAssertionFieldExpected(event.target.value)} />
+                  </label>
+                  <label className="text-sm">Response-time budget (ms)
+                    <input className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" min={1} type="number" value={assertions.response_time_budget_ms ?? ''} onChange={(event) => setAssertions({ ...assertions, response_time_budget_ms: event.target.value ? Number(event.target.value) : undefined })} />
+                  </label>
+                  <label className="text-sm">JSON schema
+                    <textarea className="mt-1 min-h-28 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs" value={assertionJsonSchema} onChange={(event) => setAssertionJsonSchema(event.target.value)} />
+                  </label>
+                  <button className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white" type="button" onClick={() => void saveAssertions()}>Save assertions</button>
+                </div>
+              )}
             </form>
           </div>
         </section>

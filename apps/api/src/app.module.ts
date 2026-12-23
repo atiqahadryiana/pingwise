@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { DatabaseService } from './database/database.service';
 import { EndpointsModule } from './endpoints/endpoints.module';
 import { RunsModule } from './runs/runs.module';
+import { AssertionsModule } from './assertions/assertions.module';
 
 @Module({
   imports: [
@@ -12,6 +13,7 @@ import { RunsModule } from './runs/runs.module';
     ScheduleModule.forRoot(),
     EndpointsModule,
     RunsModule,
+    AssertionsModule,
   ],
   controllers: [AppController],
   providers: [DatabaseService],

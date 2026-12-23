@@ -35,6 +35,21 @@ export interface ExecutionResult {
   error: string | null;
   oversize: boolean;
   redirectUrl: string | null;
+  assertionResults: AssertionResult[];
+}
+
+export interface AssertionResult {
+  name: string;
+  passed: boolean;
+  reason: string;
+}
+
+export interface AssertionInput {
+  expected_status?: number;
+  response_field_jsonpath?: string;
+  response_field_expected?: unknown;
+  response_time_budget_ms?: number;
+  json_schema?: Record<string, unknown>;
 }
 
 const apiBaseUrl =
@@ -96,5 +111,19 @@ export const endpointService = {
       method: 'POST',
     });
     return parseResponse<ExecutionResult>(response);
+  },
+
+  async getAssertions(id: string): Promise<AssertionInput | null> {
+    const response = await fetch(`${apiBaseUrl}/endpoints/${encodeURIComponent(id)}/assertions`, { cache: 'no-store' });
+    return parseResponse<AssertionInput | null>(response);
+  },
+
+  async saveAssertions(id: string, input: AssertionInput): Promise<AssertionInput> {
+    const response = await fetch(`${apiBaseUrl}/endpoints/${encodeURIComponent(id)}/assertions`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    });
+    return parseResponse<AssertionInput>(response);
   },
 };

@@ -40,6 +40,7 @@ export class ExecutionService {
         error: null,
         oversize: result.oversize,
         redirectUrl: result.redirectUrl,
+        assertionResults: [],
       };
     } catch (error) {
       const responseTimeMs = Math.round(performance.now() - startedAt);
@@ -78,6 +79,7 @@ export class ExecutionService {
       error,
       oversize: false,
       redirectUrl: null,
+      assertionResults: [],
     };
   }
 

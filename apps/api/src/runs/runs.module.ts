@@ -3,9 +3,10 @@ import { EndpointsModule } from '../endpoints/endpoints.module';
 import { ExecutionModule } from '../execution/execution.module';
 import { RunsController } from './runs.controller';
 import { RunsService } from './runs.service';
+import { AssertionsModule } from '../assertions/assertions.module';
 
 @Module({
-  imports: [EndpointsModule, ExecutionModule],
+  imports: [EndpointsModule, ExecutionModule, AssertionsModule],
   controllers: [RunsController],
   providers: [RunsService],
 })

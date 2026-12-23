@@ -23,4 +23,11 @@ export interface ExecutionResult {
   error: string | null;
   oversize: boolean;
   redirectUrl: string | null;
+  assertionResults: AssertionResult[];
+}
+
+export interface AssertionResult {
+  name: string;
+  passed: boolean;
+  reason: string;
 }

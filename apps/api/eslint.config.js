@@ -25,6 +25,7 @@ module.exports = [
       'src/endpoints/endpoints.module.ts',
       'src/execution/execution.module.ts',
       'src/runs/runs.module.ts',
+      'src/assertions/assertions.module.ts',
     ],
     rules: {
       '@typescript-eslint/no-extraneous-class': 'off',
